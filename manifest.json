@@ -1,0 +1,27 @@
+{
+  "name": "MotoGPS — rotas para motoboy",
+  "short_name": "MotoGPS",
+  "description": "Salve endereços com nome e número, busque locais e gere rotas de bike, moto ou carro.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0e13",
+  "theme_color": "#0a0e13",
+  "lang": "pt-BR",
+  "categories": ["navigation", "travel", "productivity"],
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

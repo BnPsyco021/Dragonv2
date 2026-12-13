@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e13">
+<meta name="description" content="MotoGPS: salve seus endereços e gere rotas de bike, moto ou carro.">
+<title>MotoGPS — rotas para motoboy</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="map" class="map" aria-label="Mapa"></div>
+
+<!-- ===== Barra superior ===== -->
+<div class="topbar">
+  <form id="searchForm" class="search" autocomplete="off">
+    <span class="search-icon" aria-hidden="true">🔎</span>
+    <input id="searchInput" type="search" enterkeyhint="search" placeholder="Buscar endereço ou local…" aria-label="Buscar endereço">
+    <button type="submit" class="search-go" aria-label="Buscar">↵</button>
+  </form>
+  <button id="locateBtn" class="icon-btn" type="button" title="Minha localização" aria-label="Minha localização">📍</button>
+  <button id="styleBtn" class="icon-btn" type="button" title="Trocar estilo do mapa" aria-label="Trocar estilo do mapa">🌙</button>
+</div>
+
+<div id="searchResults" class="results hidden" role="listbox" aria-label="Resultados da busca"></div>
+
+<!-- ===== Painel inferior ===== -->
+<section id="panel" class="panel">
+  <div class="grabber" id="grabber" aria-hidden="true"><span></span></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="locais" type="button" role="tab">📌 Locais</button>
+    <button class="tab" data-tab="rota" type="button" role="tab">🧭 Rota</button>
+  </div>
+
+  <div class="pane active" id="pane-locais">
+    <div class="pane-head">
+      <div>
+        <h2>Meus locais</h2>
+        <p class="muted" id="placesCount">0 locais salvos</p>
+      </div>
+      <button class="btn btn-primary" id="newPlaceBtn" type="button">+ Novo</button>
+    </div>
+
+    <div class="places" id="placesList"></div>
+
+    <div class="empty" id="placesEmpty">
+      <div class="empty-emoji">🏠</div>
+      <p><strong>Nenhum local salvo ainda</strong></p>
+      <p class="muted">Salve a casa do cliente, o restaurante, o ponto de apoio. Depois é só tocar no local para gerar a rota.</p>
+      <button class="btn btn-primary" id="emptyAddBtn" type="button">Salvar primeiro local</button>
+    </div>
+  </div>
+
+  <div class="pane" id="pane-rota">
+    <div class="route-origin">
+      <span aria-hidden="true">📍</span>
+      <span class="muted" id="routeOriginLabel">Minha localização</span>
+      <button class="link-btn" id="changeOriginBtn" type="button">trocar</button>
+    </div>
+
+    <div id="routeIdle">
+      <div class="empty">
+        <div class="empty-emoji">🧭</div>
+        <p><strong>Nenhuma rota ativa</strong></p>
+        <p class="muted">Toque em um local salvo ou busque um endereço no topo. Na hora da rota a gente pergunta: bike, moto ou carro?</p>
+        <div class="quick">
+          <button class="btn" id="idleLocateBtn" type="button">📍 Minha localização</button>
+          <button class="btn" id="idleAddBtn" type="button">＋ Novo local</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="routeLoading" class="route-loading hidden"><span class="spinner"></span> Calculando rota…</div>
+
+    <div id="routeResult" class="hidden">
+      <div class="route-dest">
+        <span class="route-dest-icon" aria-hidden="true">🏁</span>
+        <div class="route-dest-text">
+          <strong id="routeDestName">Destino</strong>
+          <span class="muted" id="routeDestAddr"></span>
+        </div>
+        <button class="icon-btn sm" id="saveDestBtn" type="button" title="Salvar este destino">💾</button>
+        <button class="icon-btn sm" id="clearRouteBtn" type="button" title="Limpar rota">✕</button>
+      </div>
+
+      <div class="route-modes" id="routeModes">
+        <button data-mode="bike" type="button">🚲 Bike</button>
+        <button data-mode="moto" class="active" type="button">🏍️ Moto</button>
+        <button data-mode="car" type="button">🚗 Carro</button>
+      </div>
+
+      <div class="route-summary">
+        <div class="stat"><span id="routeDistance">—</span><small>distância</small></div>
+        <div class="stat"><span id="routeDuration">—</span><small>tempo</small></div>
+        <div class="stat"><span id="routeEta">—</span><small>chegada</small></div>
+      </div>
+
+      <p class="route-note hidden" id="routeNote"></p>
+
+      <div class="route-actions">
+        <button class="btn btn-primary" id="navStartBtn" type="button">▶ Iniciar navegação</button>
+      </div>
+
+      <details class="steps-wrap" id="stepsWrap">
+        <summary><span>Passo a passo</span><span class="muted" id="stepsCount"></span></summary>
+        <ol id="stepsList" class="steps"></ol>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Escolha do veículo ===== -->
+<div id="modeSheet" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Escolha o veículo">
+  <div class="sheet">
+    <h2>Como você vai?</h2>
+    <p class="muted sheet-sub" id="modeSheetDest">Escolha o veículo para calcular a rota</p>
+    <div class="mode-grid">
+      <button class="mode-card" data-mode="bike" type="button">
+        <span>🚲</span><div><strong>Bike</strong><small>ciclovias e ruas mais calmas</small></div>
+      </button>
+      <button class="mode-card" data-mode="moto" type="button">
+        <span>🏍️</span><div><strong>Moto</strong><small>rota mais rápida na cidade</small></div>
+      </button>
+      <button class="mode-card" data-mode="car" type="button">
+        <span>🚗</span><div><strong>Carro</strong><small>vias principais e avenidas</small></div>
+      </button>
+    </div>
+    <button class="btn btn-ghost sheet-cancel" id="modeCancel" type="button">Cancelar</button>
+  </div>
+</div>
+
+<!-- ===== Formulário de local ===== -->
+<div id="placeModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Cadastro de local">
+  <div class="sheet modal">
+    <h2 id="placeModalTitle">Novo local</h2>
+    <form id="placeForm" class="form" novalidate>
+      <label>Nome *
+        <input id="fName" type="text" placeholder="Casa da Maria, Restaurante X…" autocomplete="off">
+      </label>
+
+      <div class="row">
+        <label class="grow">Endereço *
+          <input id="fAddress" type="text" placeholder="Rua, avenida, praça…" autocomplete="off">
+        </label>
+        <label class="w100">Número
+          <input id="fNumber" type="text" placeholder="123">
+        </label>
+      </div>
+
+      <div class="row">
+        <label class="grow">Bairro
+          <input id="fDistrict" type="text" placeholder="Centro" autocomplete="off">
+        </label>
+        <label class="grow">Cidade
+          <input id="fCity" type="text" placeholder="São Paulo" autocomplete="off">
+        </label>
+      </div>
+
+      <label>Complemento / referência
+        <input id="fRef" type="text" placeholder="Apto 42, portão azul, perto da praça">
+      </label>
+
+      <label>Telefone / WhatsApp
+        <input id="fPhone" type="tel" inputmode="tel" placeholder="(11) 90000-0000">
+      </label>
+
+      <label>Observações
+        <textarea id="fNotes" rows="2" placeholder="Entregar na portaria, cobrar na entrega…"></textarea>
+      </label>
+
+      <div class="coords">
+        <div class="coords-info" id="coordsInfo">Sem ponto marcado no mapa</div>
+        <div class="coords-btns">
+          <button type="button" class="btn" id="pickMapBtn">📌 Marcar no mapa</button>
+          <button type="button" class="btn btn-ghost hidden" id="clearCoordsBtn">remover</button>
+        </div>
+      </div>
+      <p class="coords-help muted">Sem o ponto no mapa, a gente procura o endereço na hora de gerar a rota.</p>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="placeCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="placeSave">Salvar local</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Folha genérica (ações / origem) ===== -->
+<div id="sheetOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Opções">
+  <div class="sheet" id="sheetContent"></div>
+</div>
+
+<!-- ===== Navegação ===== -->
+<div id="navPanel" class="nav hidden">
+  <div class="nav-top">
+    <div class="nav-instruction">
+      <span id="navArrow" aria-hidden="true">⬆️</span>
+      <div>
+        <strong id="navText">Siga em frente</strong>
+        <small class="muted" id="navDest"></small>
+      </div>
+    </div>
+    <button class="icon-btn sm" id="navSoundBtn" type="button" title="Voz das instruções">🔊</button>
+  </div>
+  <div class="nav-meta">
+    <span id="navNext">—</span>
+    <span id="navRemaining">—</span>
+  </div>
+  <div class="nav-bar"><div id="navProgress"></div></div>
+  <button class="btn btn-danger" id="navStop" type="button">Encerrar navegação</button>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<div id="pickBar" class="pick-bar hidden">
+  <span>Toque no mapa para marcar o ponto do local</span>
+  <button class="btn btn-ghost" id="pickCancel" type="button">Cancelar</button>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

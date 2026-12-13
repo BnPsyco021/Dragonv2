@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MotoGPS">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#e8500a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <path d="M256 96c-68 0-122 54-122 122 0 92 122 198 122 198s122-106 122-198c0-68-54-122-122-122z" fill="#fff" opacity="0.96"/>
+  <circle cx="256" cy="218" r="52" fill="#e8500a"/>
+  <path d="M226 236c0-22 18-40 40-40s40 18 40 40" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="214" cy="252" r="16" fill="#fff"/>
+  <circle cx="298" cy="252" r="16" fill="#fff"/>
+</svg>
